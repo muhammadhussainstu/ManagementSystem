@@ -1,0 +1,1115 @@
+﻿@model List<merge.Models.Applicant>
+
+@{
+    Layout = null;
+    bool isLoggedIn = ViewBag.IsLoggedIn as bool? ?? false;
+    string userName = ViewBag.UserName as string ?? "";
+    string userEmail = ViewBag.UserEmail as string ?? "";
+    string? generatedOtp = ViewBag.GeneratedOtp as string;
+    int otpSecondsLeft = ViewBag.OtpSecondsLeft as int? ?? 0;
+
+    int totalCount = Model.Count;
+    int inPersonCount = Model.Count(x => string.Equals(x.AP_TYPE, "In-Person", StringComparison.OrdinalIgnoreCase));
+    int onlineCount = Model.Count(x => string.Equals(x.AP_TYPE, "Online", StringComparison.OrdinalIgnoreCase));
+    int uniqueDoctors = Model.Select(x => x.AP_DOC).Where(d => !string.IsNullOrWhiteSpace(d)).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AMS — Appointment Management System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        /* Crystal Glass Surfaces (Black + White + Blue + Orange + Red) */
+        .crystal-panel {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(59, 130, 246, 0.06) 45%, rgba(249, 115, 22, 0.05) 75%, rgba(239, 68, 68, 0.05) 100%);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .crystal-card {
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.07) 0%, rgba(59, 130, 246, 0.05) 50%, rgba(249, 115, 22, 0.04) 80%, rgba(239, 68, 68, 0.04) 100%);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .crystal-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(255, 255, 255, 0.30);
+            box-shadow: 0 20px 45px -15px rgba(59, 130, 246, 0.22), 0 12px 30px -15px rgba(239, 68, 68, 0.18);
+        }
+
+        .crystal-pill {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(59, 130, 246, 0.08) 50%, rgba(249, 115, 22, 0.08) 100%);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+        }
+
+        .crystal-active {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.25) 0%, rgba(249, 115, 22, 0.20) 55%, rgba(239, 68, 68, 0.18) 100%);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.32);
+        }
+
+        .crystal-cta {
+            background: linear-gradient(135deg, rgba(37, 99, 235, 0.80) 0%, rgba(234, 88, 12, 0.80) 55%, rgba(220, 38, 38, 0.80) 100%);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+        }
+
+        .crystal-cta:hover {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.92) 0%, rgba(249, 115, 22, 0.92) 55%, rgba(239, 68, 68, 0.92) 100%);
+        }
+
+        .crystal-danger {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.24) 0%, rgba(249, 115, 22, 0.16) 100%);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(248, 113, 113, 0.35);
+        }
+
+        .crystal-danger:hover {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.44) 0%, rgba(249, 115, 22, 0.28) 100%);
+        }
+
+        /* Custom Sleek Scrollbar */
+        ::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #050505;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, rgba(59, 130, 246, 0.45), rgba(249, 115, 22, 0.45), rgba(239, 68, 68, 0.45));
+            border-radius: 9999px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.4);
+        }
+
+        input::-ms-reveal,
+        input::-ms-clear {
+            display: none;
+        }
+    </style>
+</head>
+<body class="m-0 min-h-screen w-full bg-black text-white antialiased selection:bg-blue-500/30 selection:text-white">
+
+    <!-- Floating Crystal Toast Message -->
+    @if (TempData["Message"] != null)
+    {
+        <div id="toast-message" class="fixed top-5 right-5 z-50 crystal-panel text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3 transition-all duration-300 max-w-md">
+            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-blue-400 via-orange-400 to-red-400 animate-ping shrink-0"></span>
+            <p class="text-sm font-medium text-white">@TempData["Message"]</p>
+        </div>
+        <script>
+            setTimeout(() => {
+                const toast = document.getElementById('toast-message');
+                if (toast) {
+                    toast.style.opacity = '0';
+                    setTimeout(() => toast.remove(), 300);
+                }
+            }, 5000);
+        </script>
+    }
+
+    @if (!isLoggedIn)
+    {
+        <!-- Professional Split Auth / Login / Register Screen -->
+        <div class="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-black relative overflow-hidden">
+
+            <!-- Ambient Crystal Glows -->
+            <div class="absolute top-16 left-1/4 w-96 h-96 bg-blue-600/15 rounded-full blur-[130px] pointer-events-none"></div>
+            <div class="absolute top-1/2 left-1/2 w-80 h-80 bg-orange-500/15 rounded-full blur-[130px] pointer-events-none"></div>
+            <div class="absolute bottom-14 right-1/4 w-96 h-96 bg-red-600/15 rounded-full blur-[130px] pointer-events-none"></div>
+
+            <!-- Left Professional Brand & Value Proposition Side -->
+            <div class="hidden lg:flex lg:col-span-7 p-12 xl:p-16 flex-col justify-between relative border-r border-white/10 bg-gradient-to-br from-blue-950/20 via-black to-red-950/20">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-11 h-11 crystal-active text-white font-extrabold text-lg rounded-2xl flex items-center justify-center shadow-xl">
+                        AMS
+                    </div>
+                    <div>
+                        <span class="block text-sm font-bold tracking-wide text-white">Appointment Management System</span>
+                        <span class="block text-xs text-zinc-400">Clinical &amp; Front-Desk Operations</span>
+                    </div>
+                </div>
+
+                <div class="max-w-xl my-auto space-y-7">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full crystal-pill text-zinc-200 text-xs font-semibold">
+                        <span class="w-2 h-2 rounded-full bg-gradient-to-r from-blue-400 via-orange-400 to-red-400"></span>
+                        Healthcare Scheduling &amp; Patient Coordination
+                    </div>
+
+                    <h1 class="text-4xl xl:text-5xl font-extrabold tracking-tight text-white leading-[1.15]">
+                        Effortless scheduling for
+                        <span class="text-transparent bg-clip-text bg-gradient-to-r from-white via-blue-300 to-orange-300">doctors, clinics,</span>
+                        and patients.
+                    </h1>
+
+                    <p class="text-zinc-300/90 text-base leading-relaxed">
+                        Organize in-person and online consultations, eliminate double-bookings, and maintain accurate applicant records from a single centralized workspace.
+                    </p>
+
+                    <div class="space-y-3.5 pt-2">
+                        <div class="crystal-pill p-4 rounded-2xl flex items-start gap-3.5">
+                            <div class="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-400/30 text-blue-300 flex items-center justify-center shrink-0 mt-0.5">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-bold text-white">Unified Slot &amp; Doctor Allocation</h3>
+                                <p class="text-xs text-zinc-400 mt-0.5 leading-relaxed">Assign specialists, visit reasons, preferred dates, and consultation modes in seconds.</p>
+                            </div>
+                        </div>
+
+                        <div class="crystal-pill p-4 rounded-2xl flex items-start gap-3.5">
+                            <div class="w-9 h-9 rounded-xl bg-orange-500/20 border border-orange-400/30 text-orange-300 flex items-center justify-center shrink-0 mt-0.5">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-bold text-white">Verified Staff &amp; Patient Access</h3>
+                                <p class="text-xs text-zinc-400 mt-0.5 leading-relaxed">Role-protected session authentication with instant account verification and audit-ready records.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between text-xs text-zinc-500 pt-4 border-t border-white/10">
+                    <span>&copy; @DateTime.Now.Year Appointment Management System</span>
+                    <span>Designed &amp; Developed by Iqbal Hussain</span>
+                </div>
+            </div>
+
+            <!-- Right Auth Form Side -->
+            <div class="col-span-1 lg:col-span-5 flex items-center justify-center p-6 sm:p-12 relative z-10">
+                <div class="crystal-panel w-full max-w-md p-8 sm:p-10 rounded-3xl shadow-2xl relative">
+
+                    <div class="lg:hidden inline-flex items-center justify-center w-12 h-12 crystal-active text-white font-bold text-base rounded-2xl mb-6">
+                        AMS
+                    </div>
+
+                    <!-- Login Container -->
+                    <div id="login-container" class="@(!string.IsNullOrEmpty(generatedOtp) ? "hidden" : "")">
+                        <div class="space-y-1 mb-8">
+                            <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Sign In</h2>
+                            <p class="text-sm text-zinc-400">Access your appointment management workspace</p>
+                        </div>
+
+                        <form asp-action="Login" asp-controller="Home" method="post" class="space-y-4 text-left">
+                            @Html.AntiForgeryToken()
+
+                            <div>
+                                <label class="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">Email Address</label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-blue-300/80">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" /></svg>
+                                    </span>
+                                    <input type="email" name="email" placeholder="name@example.com" required
+                                           class="w-full pl-10 pr-4 py-3.5 bg-black/55 border border-white/15 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-400/60 focus:border-white/30 text-sm text-white placeholder-zinc-500 transition-all">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">Password</label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-orange-300/80">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+                                    </span>
+                                    <input id="login-password" type="password" name="password" placeholder="••••••••" required
+                                           class="w-full pl-10 pr-11 py-3.5 bg-black/55 border border-white/15 rounded-2xl focus:outline-none focus:ring-2 focus:ring-orange-400/60 focus:border-white/30 text-sm text-white placeholder-zinc-500 transition-all">
+                                    <button type="button" onclick="togglePassword('login-password', 'login-eye-open', 'login-eye-closed')"
+                                            aria-label="Toggle password visibility"
+                                            class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-white/80 hover:text-white focus:outline-none">
+                                        <svg id="login-eye-open" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                        </svg>
+                                        <svg id="login-eye-closed" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="crystal-cta w-full py-4 px-4 text-white font-bold rounded-2xl shadow-xl transition-all duration-200 text-sm mt-2 flex items-center justify-center gap-2 group">
+                                <span>Sign In to Dashboard</span>
+                                <svg class="w-4 h-4 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>
+                            </button>
+                        </form>
+
+                        <div class="mt-8 pt-6 border-t border-white/10 text-center">
+                            <p class="text-sm text-zinc-400">
+                                New to the portal?
+                                <button type="button" onclick="toggleForms()" class="text-white font-bold hover:text-orange-300 hover:underline focus:outline-none ml-1 transition-colors">Create an account</button>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Register + OTP Container -->
+                    <div id="register-container" class="@(string.IsNullOrEmpty(generatedOtp) ? "hidden" : "") text-left">
+                        <div class="space-y-1 mb-6">
+                            <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Create Account</h2>
+                            <p class="text-sm text-zinc-400">Register your profile and confirm your verification code</p>
+                        </div>
+
+                        <form asp-action="SendOtp" asp-controller="Home" method="post" class="space-y-4">
+                            @Html.AntiForgeryToken()
+
+                            <div>
+                                <label class="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">Full Name</label>
+                                <input name="name" placeholder="Dr. Sara Khan" required
+                                       class="w-full px-4 py-3 bg-black/55 border border-white/15 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-400/60 text-sm text-white placeholder-zinc-500 transition-all">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">Email Address</label>
+                                <input type="email" name="email" placeholder="name@example.com" required
+                                       class="w-full px-4 py-3 bg-black/55 border border-white/15 rounded-2xl focus:outline-none focus:ring-2 focus:ring-orange-400/60 text-sm text-white placeholder-zinc-500 transition-all">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-zinc-300 uppercase tracking-wider mb-2">Password</label>
+                                <div class="relative">
+                                    <input id="register-password" type="password" name="password" placeholder="••••••••" required
+                                           class="w-full pl-4 pr-11 py-3 bg-black/55 border border-white/15 rounded-2xl focus:outline-none focus:ring-2 focus:ring-red-400/60 text-sm text-white placeholder-zinc-500 transition-all">
+                                    <button type="button" onclick="togglePassword('register-password', 'register-eye-open', 'register-eye-closed')"
+                                            aria-label="Toggle password visibility"
+                                            class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-white/80 hover:text-white focus:outline-none">
+                                        <svg id="register-eye-open" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                        </svg>
+                                        <svg id="register-eye-closed" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="crystal-cta w-full py-3.5 px-4 text-white font-bold rounded-2xl shadow-xl transition-all duration-200 text-sm">
+                                Request Verification Code
+                            </button>
+                        </form>
+
+                        @if (!string.IsNullOrEmpty(generatedOtp))
+                        {
+                            <div class="mt-5 p-4 rounded-2xl crystal-active space-y-3">
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="font-bold text-blue-200">Verification Code: <span class="text-white text-sm tracking-widest">@generatedOtp</span></span>
+                                    <span class="text-orange-200 font-semibold">Expires in <span id="otp-timer">@otpSecondsLeft</span>s</span>
+                                </div>
+
+                                <form asp-action="VerifyOtpAndRegister" asp-controller="Home" method="post" class="flex gap-2">
+                                    @Html.AntiForgeryToken()
+                                    <input type="text" name="otpInput" maxlength="4" pattern="\d{4}" placeholder="4-digit code" required
+                                           class="w-full px-3.5 py-2.5 bg-black/65 border border-white/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-400/60 text-sm text-white tracking-widest">
+                                    <button type="submit" class="crystal-cta px-4 py-2.5 text-white font-bold rounded-xl text-xs whitespace-nowrap transition-all">
+                                        Verify &amp; Register
+                                    </button>
+                                </form>
+                            </div>
+                        }
+
+                        <div class="mt-6 pt-5 border-t border-white/10 text-center">
+                            <p class="text-sm text-zinc-400">
+                                Already registered?
+                                <button type="button" onclick="toggleForms()" class="text-white font-bold hover:text-blue-300 hover:underline focus:outline-none ml-1 transition-colors">Sign In</button>
+                            </p>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- Authenticated Multi-Color Crystal Dashboard -->
+        <div class="flex h-screen overflow-hidden bg-black text-white relative">
+
+            <!-- Ambient Background Crystal Glows -->
+            <div class="fixed top-20 left-48 w-96 h-96 bg-blue-600/12 rounded-full blur-[140px] pointer-events-none"></div>
+            <div class="fixed top-1/2 right-24 w-96 h-96 bg-orange-500/12 rounded-full blur-[140px] pointer-events-none"></div>
+            <div class="fixed bottom-10 left-1/2 w-96 h-96 bg-red-600/12 rounded-full blur-[140px] pointer-events-none"></div>
+
+            <!-- Fixed Crystal Sidebar -->
+            <aside class="w-72 crystal-panel border-r border-white/10 flex-col shrink-0 hidden md:flex h-screen relative z-20">
+                <div class="p-6 border-b border-white/10 flex items-center gap-3">
+                    <div class="w-10 h-10 crystal-active text-white font-bold rounded-xl flex items-center justify-center shadow-lg">
+                        AMS
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-white tracking-wide text-sm">Appointment System</h2>
+                        <span class="text-xs text-blue-300 flex items-center gap-1.5 mt-0.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-gradient-to-r from-blue-400 via-orange-400 to-red-400 animate-pulse"></span> Active Session
+                        </span>
+                    </div>
+                </div>
+
+                <div class="px-5 py-4 crystal-pill mx-4 mt-6 rounded-xl">
+                    <p class="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold">Signed in as</p>
+                    <p class="text-sm font-bold text-white truncate mt-0.5">@userName</p>
+                    <p class="text-xs text-zinc-400 truncate">@userEmail</p>
+                </div>
+
+                <nav class="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto">
+                    <button type="button" onclick="showSection('home')" class="nav-btn crystal-active w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all text-white" data-target="home">
+                        <svg class="w-4 h-4 text-blue-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" /></svg>
+                        Dashboard
+                    </button>
+                    <button type="button" onclick="showSection('booking')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-zinc-300 hover:text-white hover:bg-blue-500/10 border border-transparent hover:border-white/15" data-target="booking">
+                        <svg class="w-4 h-4 text-orange-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+                        Book Appointment
+                    </button>
+                    <button type="button" onclick="showSection('records')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-zinc-300 hover:text-white hover:bg-orange-500/10 border border-transparent hover:border-white/15" data-target="records">
+                        <svg class="w-4 h-4 text-blue-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+                        View Records (@totalCount)
+                    </button>
+                    <button type="button" onclick="showSection('delete')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-zinc-300 hover:text-white hover:bg-red-500/10 border border-transparent hover:border-white/15" data-target="delete">
+                        <svg class="w-4 h-4 text-red-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                        Delete Appointment
+                    </button>
+                </nav>
+
+                <div class="p-4 border-t border-white/10">
+                    <form asp-action="Logout" asp-controller="Home" method="post">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="crystal-danger w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white transition-all">
+                            Logout
+                        </button>
+                    </form>
+                </div>
+            </aside>
+
+            <!-- Scrollable Right Content Area -->
+            <div id="main-scroll-area" class="flex-1 h-screen overflow-y-auto bg-transparent text-white flex flex-col relative z-10">
+
+                <!-- Sticky Crystal Header Bar -->
+                <header class="crystal-panel border-b border-white/10 px-6 py-4 flex items-center justify-between sticky top-0 z-30 shrink-0">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 crystal-active text-white font-bold text-xs rounded-lg flex items-center justify-center md:hidden">AMS</div>
+                        <div class="flex flex-col">
+                            <span class="text-[10px] uppercase tracking-wider text-orange-300 font-bold">Clinical Workspace</span>
+                            <span class="text-sm font-bold text-white">Appointment Management System</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        <div class="hidden sm:flex items-center gap-2 crystal-pill px-3.5 py-1.5 rounded-full">
+                            <span class="w-2 h-2 rounded-full bg-gradient-to-r from-blue-400 via-orange-400 to-red-400 animate-pulse"></span>
+                            <span class="text-xs text-white font-medium">@userName</span>
+                        </div>
+                        <form asp-action="Logout" asp-controller="Home" method="post">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="crystal-danger text-xs font-semibold text-white px-3.5 py-2 rounded-xl transition-all">
+                                Logout
+                            </button>
+                        </form>
+                    </div>
+                </header>
+
+                <!-- Main Scrollable Body -->
+                <main class="p-6 md:p-10 max-w-7xl mx-auto w-full space-y-8 pb-16">
+
+                    <!-- Mobile Crystal Quick Nav -->
+                    <div class="flex md:hidden gap-2 overflow-x-auto pb-4 border-b border-white/10">
+                        <button type="button" onclick="showSection('home')" class="mobile-nav-btn crystal-active px-3.5 py-1.5 rounded-xl text-white text-xs font-semibold whitespace-nowrap" data-target="home">Dashboard</button>
+                        <button type="button" onclick="showSection('booking')" class="mobile-nav-btn crystal-pill px-3.5 py-1.5 rounded-xl text-zinc-200 text-xs font-semibold whitespace-nowrap" data-target="booking">Book</button>
+                        <button type="button" onclick="showSection('records')" class="mobile-nav-btn crystal-pill px-3.5 py-1.5 rounded-xl text-zinc-200 text-xs font-semibold whitespace-nowrap" data-target="records">Records (@totalCount)</button>
+                        <button type="button" onclick="showSection('delete')" class="mobile-nav-btn crystal-pill px-3.5 py-1.5 rounded-xl text-zinc-200 text-xs font-semibold whitespace-nowrap" data-target="delete">Delete</button>
+                    </div>
+
+                    <!-- 1. Dashboard Overview -->
+                    <section id="home" class="space-y-8">
+                        <div class="crystal-panel p-7 md:p-8 rounded-3xl relative overflow-hidden">
+                            <div class="absolute -right-12 -top-12 w-56 h-56 bg-blue-500/20 rounded-full blur-3xl pointer-events-none"></div>
+                            <div class="absolute right-24 -bottom-12 w-56 h-56 bg-orange-500/15 rounded-full blur-3xl pointer-events-none"></div>
+
+                            <div class="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+                                <div>
+                                    <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full crystal-pill text-xs font-semibold text-blue-200 mb-3">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-orange-400 animate-ping"></span> Live Operations Summary
+                                    </span>
+                                    <h1 class="text-2xl md:text-3xl font-extrabold text-white tracking-tight">Welcome back, @userName</h1>
+                                    <p class="text-zinc-300/80 text-sm mt-1.5 max-w-xl">
+                                        Monitor scheduled consultations, register new patient visits, or clean up doctor records in real time.
+                                    </p>
+                                </div>
+                                <div class="flex flex-wrap gap-3 shrink-0">
+                                    <button type="button" onclick="showSection('booking')" class="crystal-cta px-5 py-3 rounded-xl text-sm font-bold text-white shadow-lg transition-all">
+                                        + New Appointment
+                                    </button>
+                                    <button type="button" onclick="showSection('records')" class="crystal-pill px-5 py-3 rounded-xl text-sm font-semibold text-white hover:bg-white/15 transition-all">
+                                        All Records
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Live Analytics Metrics Row -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                            <div class="crystal-card p-5 rounded-2xl">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Total Appointments</span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-blue-400"></span>
+                                </div>
+                                <p class="text-3xl font-extrabold text-white mt-3">@totalCount</p>
+                                <p class="text-xs text-blue-300 mt-1">All logged entries</p>
+                            </div>
+
+                            <div class="crystal-card p-5 rounded-2xl">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">In-Person Visits</span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-orange-400"></span>
+                                </div>
+                                <p class="text-3xl font-extrabold text-white mt-3">@inPersonCount</p>
+                                <p class="text-xs text-orange-300 mt-1">Clinic walk-ins &amp; slots</p>
+                            </div>
+
+                            <div class="crystal-card p-5 rounded-2xl">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Online Consults</span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-white"></span>
+                                </div>
+                                <p class="text-3xl font-extrabold text-white mt-3">@onlineCount</p>
+                                <p class="text-xs text-zinc-300 mt-1">Remote appointments</p>
+                            </div>
+
+                            <div class="crystal-card p-5 rounded-2xl">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Active Doctors</span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-red-400"></span>
+                                </div>
+                                <p class="text-3xl font-extrabold text-white mt-3">@uniqueDoctors</p>
+                                <p class="text-xs text-red-300 mt-1">Assigned specialists</p>
+                            </div>
+                        </div>
+
+                        <!-- Quick Action Cards -->
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div class="crystal-card p-6 rounded-2xl flex flex-col justify-between">
+                                <div>
+                                    <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/20 text-blue-200 border border-blue-400/30 mb-3">Scheduling</span>
+                                    <h3 class="font-bold text-white text-lg">Book Appointment</h3>
+                                    <p class="text-zinc-300/80 text-xs mt-1.5 leading-relaxed">Create a new patient appointment with preferred date, exact time, and specialist assignment.</p>
+                                </div>
+                                <button type="button" onclick="showSection('booking')" class="crystal-cta mt-6 w-full py-2.5 px-4 text-white text-sm font-semibold rounded-xl transition-all">
+                                    Open Booking Form
+                                </button>
+                            </div>
+
+                            <div class="crystal-card p-6 rounded-2xl flex flex-col justify-between">
+                                <div>
+                                    <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-orange-500/20 text-orange-200 border border-orange-400/30 mb-3">Directory</span>
+                                    <h3 class="font-bold text-white text-lg">Full Applicant Log (@totalCount)</h3>
+                                    <p class="text-zinc-300/80 text-xs mt-1.5 leading-relaxed">Browse complete patient records, contact numbers, visit reasons, and consultation notes.</p>
+                                </div>
+                                <button type="button" onclick="showSection('records')" class="crystal-pill mt-6 w-full py-2.5 px-4 hover:bg-orange-500/15 text-white text-sm font-semibold rounded-xl transition-all">
+                                    Inspect All Records
+                                </button>
+                            </div>
+
+                            <div class="crystal-card p-6 rounded-2xl flex flex-col justify-between">
+                                <div>
+                                    <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/20 text-red-200 border border-red-400/30 mb-3">Record Cleanup</span>
+                                    <h3 class="font-bold text-white text-lg">Delete by Doctor</h3>
+                                    <p class="text-zinc-300/80 text-xs mt-1.5 leading-relaxed">Remove scheduled entries associated with a specific doctor name from the database.</p>
+                                </div>
+                                <button type="button" onclick="showSection('delete')" class="crystal-danger mt-6 w-full py-2.5 px-4 text-white text-sm font-semibold rounded-xl transition-all">
+                                    Manage Deletions
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Recent Appointments Preview -->
+                        <div class="crystal-panel rounded-2xl overflow-hidden shadow-xl">
+                            <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between">
+                                <div>
+                                    <h2 class="text-base font-bold text-white">Recent Appointments</h2>
+                                    <p class="text-xs text-zinc-400">Latest scheduled visits in your system</p>
+                                </div>
+                                <button type="button" onclick="showSection('records')" class="text-xs font-semibold text-blue-300 hover:text-orange-300 transition-colors">
+                                    View All &rarr;
+                                </button>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="border-b border-white/10 bg-black/40 text-[11px] uppercase tracking-wider text-zinc-400">
+                                            <th class="py-3 px-5">Patient</th>
+                                            <th class="py-3 px-5">Doctor</th>
+                                            <th class="py-3 px-5">Purpose</th>
+                                            <th class="py-3 px-5">Date &amp; Time</th>
+                                            <th class="py-3 px-5">Mode</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-white/10 text-sm">
+                                        @if (Model.Count == 0)
+                                        {
+                                            <tr>
+                                                <td colspan="5" class="py-8 px-5 text-center text-zinc-400">No appointments booked yet. Click "New Appointment" to add one.</td>
+                                            </tr>
+                                        }
+                                        else
+                                        {
+                                            foreach (var item in Model.Take(5))
+                                            {
+                                                <tr class="hover:bg-white/[0.05] transition-colors">
+                                                    <td class="py-3.5 px-5 font-semibold text-white whitespace-nowrap">@item.AP_NAME</td>
+                                                    <td class="py-3.5 px-5 text-orange-300 font-medium whitespace-nowrap">@item.AP_DOC</td>
+                                                    <td class="py-3.5 px-5 text-zinc-300">@item.AP_PURPOSE</td>
+                                                    <td class="py-3.5 px-5 text-zinc-300 whitespace-nowrap">@item.AP_DATE.ToString("yyyy-MM-dd") &bull; @item.AP_TIME.ToString("HH:mm")</td>
+                                                    <td class="py-3.5 px-5">
+                                                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold crystal-pill text-white">@item.AP_TYPE</span>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 2. Enhanced Book Appointment Module (Form + Live Crystal Ticket Preview) -->
+                    <section id="booking" class="hidden space-y-6">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                            <div>
+                                <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/20 text-blue-200 border border-blue-400/30 mb-2">Scheduling Module</span>
+                                <h1 class="text-2xl md:text-3xl font-extrabold text-white tracking-tight">Book Appointment</h1>
+                                <p class="text-zinc-400 text-sm mt-1">Complete patient and visit details—preview updates live as you type.</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                            <!-- Booking Form (7 Cols) -->
+                            <div class="lg:col-span-7 crystal-panel p-6 sm:p-8 rounded-3xl shadow-2xl">
+                                <form id="booking-form" asp-action="Book" asp-controller="Home" method="post" class="space-y-4">
+                                    @Html.AntiForgeryToken()
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">Patient Name</label>
+                                            <input id="bk-name" name="name" required placeholder="e.g. Ali Raza" oninput="updateBookingPreview()"
+                                                   class="w-full px-4 py-3 bg-black/55 border border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-400/60 text-sm text-white placeholder-zinc-500">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">Phone Number</label>
+                                            <input id="bk-phone" type="number" name="phone" required placeholder="03001234567" oninput="updateBookingPreview()"
+                                                   class="w-full px-4 py-3 bg-black/55 border border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-400/60 text-sm text-white placeholder-zinc-500">
+                                        </div>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">Email Address</label>
+                                            <input id="bk-email" type="email" name="email" value="@userEmail" required placeholder="patient@example.com" oninput="updateBookingPreview()"
+                                                   class="w-full px-4 py-3 bg-black/55 border border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-400/60 text-sm text-white placeholder-zinc-500">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">Age</label>
+                                            <input id="bk-age" type="number" name="age" min="1" max="130" required placeholder="26" oninput="updateBookingPreview()"
+                                                   class="w-full px-4 py-3 bg-black/55 border border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-400/60 text-sm text-white placeholder-zinc-500">
+                                        </div>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">Service / Reason for Visit</label>
+                                            <input id="bk-purpose" name="purpose" required placeholder="General Checkup" oninput="updateBookingPreview()"
+                                                   class="w-full px-4 py-3 bg-black/55 border border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-400/60 text-sm text-white placeholder-zinc-500">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">Doctor Name</label>
+                                            <input id="bk-doctor" name="doctor" required placeholder="Dr. Usman" oninput="updateBookingPreview()"
+                                                   class="w-full px-4 py-3 bg-black/55 border border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-400/60 text-sm text-white placeholder-zinc-500">
+                                        </div>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                        <div>
+                                            <label class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">Preferred Date</label>
+                                            <input id="bk-date" type="date" name="date" required onchange="updateBookingPreview()"
+                                                   class="w-full px-4 py-3 bg-black/55 border border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-400/60 text-sm text-white">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">Time (HH:mm:ss)</label>
+                                            <input id="bk-time" type="text" name="time" required placeholder="14:30:00" oninput="updateBookingPreview()"
+                                                   class="w-full px-4 py-3 bg-black/55 border border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-400/60 text-sm text-white placeholder-zinc-500">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">Consultation Type</label>
+                                            <select id="bk-type" name="type" required onchange="updateBookingPreview()"
+                                                    class="w-full px-4 py-3 bg-black/80 border border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-400/60 text-sm text-white">
+                                                <option value="In-Person" class="bg-black text-white">In-Person</option>
+                                                <option value="Online" class="bg-black text-white">Online</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">Notes / Additional Details</label>
+                                        <textarea id="bk-detail" name="detail" rows="3" required placeholder="Symptoms, medical history, or visit notes..." oninput="updateBookingPreview()"
+                                                  class="w-full px-4 py-3 bg-black/55 border border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-400/60 text-sm text-white placeholder-zinc-500"></textarea>
+                                    </div>
+
+                                    <button type="submit" class="crystal-cta w-full py-3.5 px-4 text-white font-bold rounded-xl shadow-xl transition-all text-sm">
+                                        Confirm &amp; Book Appointment
+                                    </button>
+                                </form>
+                            </div>
+
+                            <!-- Live Crystal Appointment Pass Preview (5 Cols) -->
+                            <div class="lg:col-span-5 crystal-card p-6 sm:p-7 rounded-3xl space-y-5">
+                                <div class="flex items-center justify-between border-b border-white/10 pb-4">
+                                    <div>
+                                        <span class="text-[10px] uppercase tracking-widest text-blue-300 font-bold">Live Slot Pass</span>
+                                        <h2 class="text-lg font-extrabold text-white mt-0.5">Appointment Summary</h2>
+                                    </div>
+                                    <span id="prev-type-badge" class="px-3 py-1 rounded-full text-xs font-bold crystal-active text-white">In-Person</span>
+                                </div>
+
+                                <div class="space-y-3 text-sm">
+                                    <div class="flex justify-between gap-4 py-1.5 border-b border-white/5">
+                                        <span class="text-zinc-400">Patient</span>
+                                        <span id="prev-name" class="font-bold text-white text-right">—</span>
+                                    </div>
+                                    <div class="flex justify-between gap-4 py-1.5 border-b border-white/5">
+                                        <span class="text-zinc-400">Age / Phone</span>
+                                        <span id="prev-contact" class="font-medium text-zinc-200 text-right">—</span>
+                                    </div>
+                                    <div class="flex justify-between gap-4 py-1.5 border-b border-white/5">
+                                        <span class="text-zinc-400">Specialist</span>
+                                        <span id="prev-doctor" class="font-bold text-orange-300 text-right">—</span>
+                                    </div>
+                                    <div class="flex justify-between gap-4 py-1.5 border-b border-white/5">
+                                        <span class="text-zinc-400">Reason</span>
+                                        <span id="prev-purpose" class="font-medium text-blue-200 text-right">—</span>
+                                    </div>
+                                    <div class="flex justify-between gap-4 py-1.5 border-b border-white/5">
+                                        <span class="text-zinc-400">Schedule</span>
+                                        <span id="prev-schedule" class="font-medium text-white text-right">—</span>
+                                    </div>
+                                    <div class="pt-1">
+                                        <span class="text-xs text-zinc-400 block mb-1">Notes</span>
+                                        <p id="prev-detail" class="text-xs text-zinc-300 bg-black/45 p-3 rounded-xl border border-white/10 min-h-[54px]">No notes entered yet.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 3. Enhanced View Records Module (Search + Filter Pills + Rich Table) -->
+                    <section id="records" class="hidden space-y-6">
+                        <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+                            <div>
+                                <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-orange-500/20 text-orange-200 border border-orange-400/30 mb-2">Records Directory</span>
+                                <h1 class="text-2xl md:text-3xl font-extrabold text-white tracking-tight">Applicant Records</h1>
+                                <p class="text-zinc-400 text-sm mt-1">Search, filter by visit type, and inspect all saved SQL Server appointments.</p>
+                            </div>
+                            <span class="crystal-pill px-4 py-2 rounded-xl text-xs font-bold text-white self-start md:self-auto">
+                                Showing <span id="records-visible-count" class="text-blue-300">@totalCount</span> of @totalCount
+                            </span>
+                        </div>
+
+                        <!-- Search & Type Filter Bar -->
+                        <div class="crystal-panel p-4 rounded-2xl flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                            <div class="relative flex-1">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                                </span>
+                                <input id="record-search" type="text" placeholder="Search by patient, doctor, purpose, or email..." oninput="filterRecords()"
+                                       class="w-full pl-10 pr-4 py-2.5 bg-black/55 border border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-400/60 text-sm text-white placeholder-zinc-500">
+                            </div>
+
+                            <div class="flex items-center gap-2 shrink-0">
+                                <button type="button" onclick="setTypeFilter('ALL', this)" class="type-filter-btn crystal-active px-3.5 py-2 rounded-xl text-xs font-bold text-white transition-all">All</button>
+                                <button type="button" onclick="setTypeFilter('In-Person', this)" class="type-filter-btn crystal-pill px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-300 hover:text-white transition-all">In-Person</button>
+                                <button type="button" onclick="setTypeFilter('Online', this)" class="type-filter-btn crystal-pill px-3.5 py-2 rounded-xl text-xs font-semibold text-zinc-300 hover:text-white transition-all">Online</button>
+                            </div>
+                        </div>
+
+                        <div class="crystal-panel rounded-2xl shadow-xl overflow-hidden">
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="border-b border-white/10 bg-black/45 text-[11px] uppercase tracking-wider text-zinc-300">
+                                            <th class="py-3.5 px-4">ID</th>
+                                            <th class="py-3.5 px-4">Name</th>
+                                            <th class="py-3.5 px-4">Age</th>
+                                            <th class="py-3.5 px-4">Phone</th>
+                                            <th class="py-3.5 px-4">Purpose</th>
+                                            <th class="py-3.5 px-4">Date</th>
+                                            <th class="py-3.5 px-4">Time</th>
+                                            <th class="py-3.5 px-4">Doctor</th>
+                                            <th class="py-3.5 px-4">Type</th>
+                                            <th class="py-3.5 px-4">Email</th>
+                                            <th class="py-3.5 px-4">Details</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="records-tbody" class="divide-y divide-white/10 text-sm">
+                                        @if (Model.Count == 0)
+                                        {
+                                            <tr>
+                                                <td colspan="11" class="py-10 px-4 text-center text-zinc-400">No Record Found!</td>
+                                            </tr>
+                                        }
+                                        else
+                                        {
+                                            foreach (var item in Model)
+                                            {
+                                                <tr class="record-row hover:bg-white/[0.05] transition-colors"
+                                                    data-type="@item.AP_TYPE"
+                                                    data-search="@($"{item.AP_ID} {item.AP_NAME} {item.AP_DOC} {item.AP_PURPOSE} {item.U_email} {item.AP_TYPE}".ToLower())">
+                                                    <td class="py-3 px-4 font-mono text-xs text-blue-300">@item.AP_ID</td>
+                                                    <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">@item.AP_NAME</td>
+                                                    <td class="py-3 px-4 text-zinc-200">@item.AP_AGE</td>
+                                                    <td class="py-3 px-4 text-zinc-200 whitespace-nowrap">@item.AP_PHONE</td>
+                                                    <td class="py-3 px-4 text-zinc-200">@item.AP_PURPOSE</td>
+                                                    <td class="py-3 px-4 text-zinc-200 whitespace-nowrap">@item.AP_DATE.ToString("yyyy-MM-dd")</td>
+                                                    <td class="py-3 px-4 text-zinc-200 whitespace-nowrap">@item.AP_TIME.ToString("HH:mm:ss")</td>
+                                                    <td class="py-3 px-4 text-orange-300 font-semibold whitespace-nowrap">@item.AP_DOC</td>
+                                                    <td class="py-3 px-4">
+                                                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold crystal-pill text-white">
+                                                            @item.AP_TYPE
+                                                        </span>
+                                                    </td>
+                                                    <td class="py-3 px-4 text-zinc-300 text-xs">@item.U_email</td>
+                                                    <td class="py-3 px-4 text-zinc-300 text-xs max-w-xs truncate" title="@item.AP_DETAIL">@item.AP_DETAIL</td>
+                                                </tr>
+                                            }
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- 4. Enhanced Delete Appointment Module (Form + Matching Doctor Preview & Quick Fill) -->
+                    <section id="delete" class="hidden space-y-6">
+                        <div>
+                            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-500/20 text-red-200 border border-red-400/30 mb-2">Cleanup Module</span>
+                            <h1 class="text-2xl md:text-3xl font-extrabold text-white tracking-tight">Delete Appointment</h1>
+                            <p class="text-zinc-400 text-sm mt-1">Select or enter a Doctor Name to preview affected appointments before deletion.</p>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                            <!-- Delete Form + Quick Doctor Chips (6 Cols) -->
+                            <div class="lg:col-span-6 crystal-panel p-6 sm:p-8 rounded-3xl shadow-2xl space-y-5">
+                                <form asp-action="Delete" asp-controller="Home" method="post" class="space-y-4">
+                                    @Html.AntiForgeryToken()
+
+                                    <div>
+                                        <label class="block text-xs font-semibold text-zinc-300 uppercase tracking-wider mb-1.5">Doctor Name (AP_DOC)</label>
+                                        <input id="del-doctor-input" name="doctorName" required placeholder="e.g. Dr. Ahmed" oninput="updateDeletePreview()"
+                                               class="w-full px-4 py-3 bg-black/55 border border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-400/60 text-sm text-white placeholder-zinc-500">
+                                    </div>
+
+                                    <button type="submit" class="crystal-danger w-full py-3.5 px-4 text-white font-bold rounded-xl shadow-lg transition-all text-sm">
+                                        Delete Matching Appointments
+                                    </button>
+                                </form>
+
+                                @{
+                                    var doctorGroups = Model
+                                        .Where(x => !string.IsNullOrWhiteSpace(x.AP_DOC))
+                                        .GroupBy(x => x.AP_DOC.Trim(), StringComparer.OrdinalIgnoreCase)
+                                        .ToList();
+                                }
+
+                                @if (doctorGroups.Count > 0)
+                                {
+                                    <div class="pt-4 border-t border-white/10">
+                                        <p class="text-[11px] uppercase tracking-wider text-zinc-400 font-semibold mb-2.5">Quick-Select Doctor</p>
+                                        <div class="flex flex-wrap gap-2">
+                                            @foreach (var grp in doctorGroups)
+                                            {
+                                                <button type="button" onclick="selectDoctorForDelete('@grp.Key.Replace("'", "\\'")')"
+                                                        class="crystal-pill hover:border-red-400/40 px-3 py-1.5 rounded-xl text-xs font-medium text-zinc-200 hover:text-white transition-all">
+                                                    @grp.Key <span class="text-red-300 font-bold ml-1">(@grp.Count())</span>
+                                                </button>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+
+                            <!-- Live Affected Records Preview (6 Cols) -->
+                            <div class="lg:col-span-6 crystal-card p-6 sm:p-7 rounded-3xl space-y-4">
+                                <div class="flex items-center justify-between border-b border-white/10 pb-3.5">
+                                    <div>
+                                        <span class="text-[10px] uppercase tracking-widest text-red-300 font-bold">Deletion Impact</span>
+                                        <h2 class="text-lg font-extrabold text-white mt-0.5">Matching Records</h2>
+                                    </div>
+                                    <span id="del-match-count" class="px-3 py-1 rounded-full text-xs font-bold bg-red-500/20 text-red-200 border border-red-400/30">0 matches</span>
+                                </div>
+
+                                <div id="del-preview-list" class="space-y-2.5 max-h-72 overflow-y-auto pr-1 text-xs">
+                                    <p class="text-zinc-400 py-6 text-center">Type or click a doctor name to see which appointments will be deleted.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                </main>
+            </div>
+        </div>
+    }
+
+    <script>
+        const allAppointmentsData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+            Model.Select(x => new {
+                id = x.AP_ID,
+                name = x.AP_NAME,
+                doctor = x.AP_DOC,
+                purpose = x.AP_PURPOSE,
+                date = x.AP_DATE.ToString("yyyy-MM-dd"),
+                time = x.AP_TIME.ToString("HH:mm:ss"),
+                type = x.AP_TYPE
+            })
+        ));
+
+        let activeTypeFilter = 'ALL';
+
+        function togglePassword(inputId, openId, closedId) {
+            const input = document.getElementById(inputId);
+            const openIcon = document.getElementById(openId);
+            const closedIcon = document.getElementById(closedId);
+            if (!input) return;
+
+            if (input.type === 'password') {
+                input.type = 'text';
+                openIcon?.classList.add('hidden');
+                closedIcon?.classList.remove('hidden');
+            } else {
+                input.type = 'password';
+                openIcon?.classList.remove('hidden');
+                closedIcon?.classList.add('hidden');
+            }
+        }
+
+        function toggleForms() {
+            const loginBox = document.getElementById('login-container');
+            const regBox = document.getElementById('register-container');
+            loginBox?.classList.toggle('hidden');
+            regBox?.classList.toggle('hidden');
+        }
+
+        function showSection(sectionId) {
+            const sections = ['home', 'booking', 'records', 'delete'];
+            sections.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.classList.toggle('hidden', id !== sectionId);
+                }
+            });
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const isActive = btn.getAttribute('data-target') === sectionId;
+                btn.classList.toggle('crystal-active', isActive);
+                btn.classList.toggle('text-white', isActive);
+                btn.classList.toggle('text-zinc-300', !isActive);
+                btn.classList.toggle('border-transparent', !isActive);
+            });
+
+            document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+                const isActive = btn.getAttribute('data-target') === sectionId;
+                btn.classList.toggle('crystal-active', isActive);
+                btn.classList.toggle('crystal-pill', !isActive);
+                btn.classList.toggle('text-white', isActive);
+                btn.classList.toggle('text-zinc-200', !isActive);
+            });
+
+            const scrollArea = document.getElementById('main-scroll-area');
+            if (scrollArea) {
+                scrollArea.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        // Live Booking Pass Preview
+        function updateBookingPreview() {
+            const nameVal = (document.getElementById('bk-name')?.value || '').trim();
+            const phoneVal = (document.getElementById('bk-phone')?.value || '').trim();
+            const ageVal = (document.getElementById('bk-age')?.value || '').trim();
+            const doctorVal = (document.getElementById('bk-doctor')?.value || '').trim();
+            const purposeVal = (document.getElementById('bk-purpose')?.value || '').trim();
+            const dateVal = (document.getElementById('bk-date')?.value || '').trim();
+            const timeVal = (document.getElementById('bk-time')?.value || '').trim();
+            const typeVal = (document.getElementById('bk-type')?.value || 'In-Person').trim();
+            const detailVal = (document.getElementById('bk-detail')?.value || '').trim();
+
+            const nameEl = document.getElementById('prev-name');
+            const contactEl = document.getElementById('prev-contact');
+            const doctorEl = document.getElementById('prev-doctor');
+            const purposeEl = document.getElementById('prev-purpose');
+            const scheduleEl = document.getElementById('prev-schedule');
+            const typeBadgeEl = document.getElementById('prev-type-badge');
+            const detailEl = document.getElementById('prev-detail');
+
+            if (nameEl) nameEl.textContent = nameVal || '—';
+            if (contactEl) {
+                const parts = [];
+                if (ageVal) parts.push(`${ageVal} yrs`);
+                if (phoneVal) parts.push(phoneVal);
+                contactEl.textContent = parts.length ? parts.join(' • ') : '—';
+            }
+            if (doctorEl) doctorEl.textContent = doctorVal || '—';
+            if (purposeEl) purposeEl.textContent = purposeVal || '—';
+            if (scheduleEl) {
+                const sched = [dateVal, timeVal].filter(Boolean).join(' at ');
+                scheduleEl.textContent = sched || '—';
+            }
+            if (typeBadgeEl) typeBadgeEl.textContent = typeVal;
+            if (detailEl) detailEl.textContent = detailVal || 'No notes entered yet.';
+        }
+
+        // View Records Filter & Search
+        function setTypeFilter(type, btnEl) {
+            activeTypeFilter = type;
+            document.querySelectorAll('.type-filter-btn').forEach(btn => {
+                btn.classList.remove('crystal-active', 'text-white', 'font-bold');
+                btn.classList.add('crystal-pill', 'text-zinc-300', 'font-semibold');
+            });
+            if (btnEl) {
+                btnEl.classList.remove('crystal-pill', 'text-zinc-300', 'font-semibold');
+                btnEl.classList.add('crystal-active', 'text-white', 'font-bold');
+            }
+            filterRecords();
+        }
+
+        function filterRecords() {
+            const query = (document.getElementById('record-search')?.value || '').trim().toLowerCase();
+            const rows = document.querySelectorAll('#records-tbody .record-row');
+            let visible = 0;
+
+            rows.forEach(row => {
+                const rowType = (row.getAttribute('data-type') || '').toLowerCase();
+                const searchBlob = row.getAttribute('data-search') || '';
+                const matchesType = activeTypeFilter === 'ALL' || rowType === activeTypeFilter.toLowerCase();
+                const matchesQuery = !query || searchBlob.includes(query);
+
+                const show = matchesType && matchesQuery;
+                row.classList.toggle('hidden', !show);
+                if (show) visible++;
+            });
+
+            const countEl = document.getElementById('records-visible-count');
+            if (countEl) countEl.textContent = String(visible);
+        }
+
+        // Delete Preview & Quick Fill
+        function selectDoctorForDelete(docName) {
+            const input = document.getElementById('del-doctor-input');
+            if (input) {
+                input.value = docName;
+                updateDeletePreview();
+            }
+        }
+
+        function updateDeletePreview() {
+            const term = (document.getElementById('del-doctor-input')?.value || '').trim().toLowerCase();
+            const listEl = document.getElementById('del-preview-list');
+            const countEl = document.getElementById('del-match-count');
+            if (!listEl || !countEl) return;
+
+            if (!term) {
+                countEl.textContent = '0 matches';
+                listEl.innerHTML = '<p class="text-zinc-400 py-6 text-center">Type or click a doctor name to see which appointments will be deleted.</p>';
+                return;
+            }
+
+            const matches = allAppointmentsData.filter(item => (item.doctor || '').trim().toLowerCase() === term);
+            countEl.textContent = `${matches.length} ${matches.length === 1 ? 'match' : 'matches'}`;
+
+            if (matches.length === 0) {
+                listEl.innerHTML = '<p class="text-amber-300/90 py-6 text-center">No exact doctor match found in current records.</p>';
+                return;
+            }
+
+            listEl.innerHTML = matches.map(m => `
+                <div class="p-3 rounded-xl bg-black/50 border border-white/10 flex items-center justify-between gap-3">
+                    <div>
+                        <p class="font-bold text-white">${escapeHtml(m.name)} <span class="text-zinc-400 font-normal">(#${m.id})</span></p>
+                        <p class="text-zinc-400">${escapeHtml(m.purpose)} • ${escapeHtml(m.date)} ${escapeHtml(m.time)}</p>
+                    </div>
+                    <span class="px-2 py-0.5 rounded-full bg-red-500/20 text-red-200 border border-red-400/30 text-[11px] font-semibold shrink-0">${escapeHtml(m.type)}</span>
+                </div>
+            `).join('');
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        const timerEl = document.getElementById('otp-timer');
+        if (timerEl) {
+            let seconds = parseInt(timerEl.textContent || '0', 10);
+            const interval = setInterval(() => {
+                seconds -= 1;
+                if (seconds <= 0) {
+                    timerEl.textContent = '0';
+                    clearInterval(interval);
+                } else {
+                    timerEl.textContent = String(seconds);
+                }
+            }, 1000);
+        }
+    </script>
+    @if (TempData["ShowOtpModal"]?.ToString() == "true")
+{
+    <div id="otp-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-3xl p-7 w-full max-w-md shadow-2xl space-y-5">
+            <div>
+                <h3 class="text-xl font-extrabold text-white">Verify Your Email</h3>
+                <p class="text-xs text-zinc-400 mt-1">Enter the 6-digit OTP sent to your email address.</p>
+            </div>
+
+            <form action="/Home/VerifyOtp" method="post" class="space-y-4">
+                @Html.AntiForgeryToken()
+                <div>
+                    <label class="block text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2">6-Digit OTP</label>
+                    <input type="text" name="otpCode" maxlength="6" pattern="[0-9]{6}" required placeholder="123456"
+                           class="w-full px-4 py-3.5 bg-zinc-950/70 border border-zinc-800 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-center tracking-[0.35em] text-lg font-bold text-white">
+                </div>
+
+                <div class="flex items-center gap-3 pt-1">
+                    <button type="button" onclick="document.getElementById('otp-modal')?.remove()"
+                            class="w-1/3 py-3 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-sm font-semibold rounded-xl transition-all">
+                        Cancel
+                    </button>
+                    <button type="submit"
+                            class="w-2/3 py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold rounded-xl shadow-lg shadow-emerald-600/25 transition-all">
+                        Verify &amp; Create Account
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+</body>
+</html>
